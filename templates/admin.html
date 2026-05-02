@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <div>
+        <h2>⚙️ Admin Dashboard</h2>
+        {% if admin_org %}
+        <p style="margin:0; color:#6b7280; font-size:0.95rem;">
+            🏢 Viewing data for: <strong>{{ admin_org.org_name }}</strong>
+            &nbsp;—&nbsp; only members and logs belonging to your organization are shown.
+        </p>
+        {% else %}
+        <p style="margin:0; color:#f59e0b; font-size:0.95rem;">⚠️ You are not assigned to any organization yet. Create
+            one below.</p>
+        {% endif %}
+    </div>
+    <div>
+        <a href="{{ url_for('create_organization') }}" class="btn-primary" style="margin-right:8px;">🏢 Create Org</a>
+        <a href="{{ url_for('open_storage') }}" class="btn-warning">📂 Storage</a>
+    </div>
+</div>
+
+{# ── Pending Join Requests ── #}
+<div class="section">
+    <h3>📋 Pending Organization Join Requests</h3>
+    {% if req_data %}
+    <table>
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Organization</th>
+                <th>Requested At</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in req_data %}
+            <tr>
+                <td>{{ item.user.username if item.user else 'Unknown' }}</td>
+                <td>🏢 {{ item.org.org_name if item.org else '—' }}</td>
+                <td>{{ item.req.requested_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td class="action-buttons">
+                    <form method="POST" action="{{ url_for('approve_user', request_id=item.req.id) }}"
+                        style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-success btn-sm">✅ Approve</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('reject_user', request_id=item.req.id) }}"
+                        style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-danger btn-sm">❌ Reject</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No pending requests.</p>
+    {% endif %}
+</div>
+
+{# ── Organizations ── #}
+<div class="section">
+    <h3>🏢 Organizations</h3>
+    {% if orgs %}
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Created By</th>
+                <th>Created At</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for org in orgs %}
+            <tr>
+                <td>{{ org.id }}</td>
+                <td>{{ org.org_name }}</td>
+                <td>{{ user_map.get(org.created_by, 'Admin #' + org.created_by|string) }}</td>
+                <td>{{ org.created_at.strftime('%Y-%m-%d') }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No organizations yet. <a href="{{ url_for('create_organization') }}">Create one.</a></p>
+    {% endif %}
+</div>
+
+{# ── Users ── #}
+<div class="section">
+    <h3>👥 Organization Members</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Username</th>
+                <th>Approved</th>
+                <th>Role</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.id }}</td>
+                <td>{{ u.username }}</td>
+                <td>{{ '✅' if u.is_approved else '⏳' }}</td>
+                <td>{{ '👑 Admin' if u.is_admin else 'Member' }}</td>
+                <td>
+                    {% if not u.is_admin and u.is_approved %}
+                    <form method="POST" action="{{ url_for('remove_user', user_id=u.id) }}" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-danger btn-sm"
+                            onclick="return confirm('Remove {{ u.username }} from org?')">Remove</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{# ── Files ── #}
+<div class="section">
+    <h3>📦 Encrypted Files</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Filename</th>
+                <th>Sender</th>
+                <th>Size</th>
+                <th>Uploaded</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for file in files %}
+            <tr>
+                <td>{{ file.id }}</td>
+                <td>{{ file.filename }}</td>
+                <td>{{ user_map.get(file.sender_id, 'User #' + file.sender_id|string) }}</td>
+                <td>{{ file.file_size }} bytes</td>
+                <td>{{ file.upload_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>
+                    <a href="{{ url_for('download_raw', file_id=file.id) }}" class="btn-sm">⬇️ Ciphertext</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p><em>Note: As admin you can see metadata only — decryption requires the recipient's private key.</em></p>
+</div>
+
+{# ── Audit Log ── #}
+<div class="section">
+    <h3>📋 Audit Log (Last 50 Events)</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in audit_logs %}
+            <tr>
+                <td><small>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</small></td>
+                <td>{{ user_map.get(log.actor_id, log.actor_id or 'System') }}</td>
+                <td>
+                    <span class="badge
+                        {% if 'FAIL' in log.action or 'BLOCK' in log.action or 'INVALID' in log.action or 'LOCK' in log.action or 'DENIED' in log.action %}badge-danger
+                        {% elif 'SUCCESS' in log.action or 'VERIFIED' in log.action or 'APPROVED' in log.action or 'UPLOADED' in log.action or 'DOWNLOADED' in log.action %}badge-success
+                        {% else %}badge-info{% endif %}">
+                        {{ log.action }}
+                    </span>
+                </td>
+                <td>{{ log.target_id or '—' }}</td>
+                <td><small>{{ log.details or '' }}</small></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

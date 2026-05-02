@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-card" style="max-width:480px;">
+
+    <div style="text-align:center;margin-bottom:24px;">
+        <div style="font-size:48px;margin-bottom:8px;">🔐</div>
+        <h2 style="margin:0 0 6px;">Verify Your Email</h2>
+        <p style="color:#7f8c8d;margin:0;font-size:14px;">
+            We sent a 6-digit OTP to <strong>{{ email }}</strong>
+        </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for category, message in messages %}
+    <div class="alert alert-{{ category }}" style="margin-bottom:16px;">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <div class="info-box" style="margin-bottom:20px;">
+        <p style="margin:0;font-size:13px;">
+            ⏱ The OTP is valid for <strong>5 minutes</strong>.
+            Do <strong>not</strong> share it with anyone — SecureShare will never ask for it.
+        </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('verify_otp') }}" id="otpForm" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="otp">Enter 6-Digit OTP</label>
+        <input type="text" id="otp" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required
+            placeholder="_ _ _ _ _ _" autofocus
+            style="font-size:28px;letter-spacing:10px;text-align:center;font-family:monospace;font-weight:bold;">
+
+        <button type="submit" class="btn-primary full-width" style="margin-top:14px;">
+            ✅ Verify OTP
+        </button>
+    </form>
+
+    <hr style="border:none;border-top:1px solid #ecf0f1;margin:24px 0;">
+
+    <div style="text-align:center;">
+        <p style="color:#7f8c8d;font-size:13px;margin-bottom:10px;">
+            Didn't receive the email? Check your spam folder or request a new OTP.
+        </p>
+        <form method="POST" action="{{ url_for('resend_otp') }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-secondary">
+                🔄 Resend OTP
+            </button>
+        </form>
+    </div>
+
+    <p class="auth-link" style="margin-top:20px;">
+        <a href="{{ url_for('register') }}">← Back to Registration</a>
+    </p>
+</div>
+
+<style>
+    #otp::placeholder {
+        color: #bdc3c7;
+        letter-spacing: 8px;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block content %}
+<div>
+    <h2>🏢 Organizations</h2>
+    <p>Users can request to join an organization. Admin approval is required before you can share files.</p>
+
+    {% if orgs %}
+    <div class="section">
+        <table>
+            <thead>
+                <tr>
+                    <th>Organization</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for org in orgs %}
+                <tr>
+                    <td>🏢 {{ org.org_name }}</td>
+                    <td>{{ org.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td>
+                        {% if current_user.organization_id == org.id %}
+                        <span class="badge badge-success">✅ Member</span>
+                        {% elif org.id in pending_org_ids %}
+                        <span class="badge badge-warning">⏳ Pending</span>
+                        {% else %}
+                        <form method="POST" action="{{ url_for('request_join', org_id=org.id) }}"
+                            style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-primary btn-sm">Request to Join</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="info-box">
+        <p>No organizations exist yet. Ask an admin to create one.</p>
+    </div>
+    {% endif %}
+
+    <a href="{{ url_for('dashboard') }}">← Back to Dashboard</a>
+</div>
+{% endblock %}
